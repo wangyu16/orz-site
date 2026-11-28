@@ -8,7 +8,10 @@ a non-family `naming` through the kit's `twinLinks` (§4.2 option A), refused
 as `naming-unsupported` when a pinned carrier predates 1.1 (§3.5); 0.2 adds
 `readerCopy` (§3.2; kit 2.9.0, carriers 1.3.0); 0.3 adds `nav` (§3.2; kit
 2.10.0, carriers 1.4.0; owner decision 2026-11-21: one fixed, minimal bar
-drawn by the carriers is allowed despite §1's "no layouts of its own"); claims in
+drawn by the carriers is allowed despite §1's "no layouts of its own"); 0.4
+(prepared on branch `front-page`, unreleased; owner decision 2026-11-28)
+adds the front page (`index.template`, `index.blocks`, `index.data`, §5.1)
+and `credit` — the second relaxation of "no layouts of its own"; claims in
 [notes/CLAIMS.md](../notes/CLAIMS.md).
 Decisions it rests on: FD-05, FD-07, FD-08 (family `docs/DECISIONS.md`);
 contracts it uses: FC-07, FC-08, FC-18, FC-19 (family `docs/CONTRACTS.md`).
@@ -34,8 +37,9 @@ server and no dev server (a local preview is "build, then open the folder");
 no Markdown parsing of its own (RULES §2.4: every parse is the kit's, reached
 through the pinned carriers); no Alembic logic (course structure, terms,
 private/public routing, permalink rewriting — a host filters and prepares the
-file map it passes in, §2.1); no themes or layouts of its own (§5; the one exception, owner decision
-2026-11-21: `nav`'s fixed, minimal bar, which the carriers draw, §3.2); no
+file map it passes in, §2.1); no themes or layouts of its own (§5; two exceptions: owner decision
+2026-11-21, `nav`'s fixed, minimal bar, which the carriers draw, §3.2; owner
+decision 2026-11-28, the front page's four templates, §5.1); no
 upgrade of 0.x files (§2.4); no publishing to npm or GitHub itself (route B's
 commit is the app's, §9).
 
@@ -186,6 +190,10 @@ it finds installed and warns `no-config`; `check` is red.
 | `index` | the generated index (§5) | as shown |
 | `sitemap` | write `sitemap.xml` (needs `baseUrl`) | `true` |
 | `notFound` | a document whose output is written as `404.html` instead of its own name (must sit at the root) | `null` |
+| `index.template` | (0.4) the front page's template, §5.1: `"classic"`, `"cards"`, `"sidebar"`, `"compact"`; `null`: the generated orz document of §5, byte for byte as 0.3 | `null` |
+| `index.blocks` | (0.4) the front page's blocks in order, §5.1; `null`: the default list | `null` |
+| `index.data` | (0.4) the host's facts for the front page, §5.1 | `null` |
+| `credit` | (0.4) `{ text, href, logo? }`, §5.1: the front page's last line | `null` |
 
 Per-document delivery is config, not a header key: the text holds author
 choices, the delivery is a publishing choice (FC-18 §6), and the family
@@ -363,6 +371,100 @@ K1 with `naming: "family"` only; D-113 stays open until K1.
   404 page (Pages shows its own).
 - **`.nojekyll`** is always written (route B publishes from a branch, where
   Pages would otherwise run Jekyll and drop `_`-prefixed files).
+
+### 5.1 Front page (0.4; owner decisions 2026-11-28)
+
+**Decision (2026-11-28, owner).** orz-site may draw a course front page from
+blocks and four fixed templates — the second relaxation of §1's "no layouts
+of its own", after `nav` (2026-11-21). The approved visual concept (family
+`output/front-page-concepts/`, generator `output/front-page-concepts-src/
+build.ts`) is the design reference. orz-site still knows no course and
+names no consumer: the host passes what it knows as plain data.
+
+**Config** (format 1, additive; an older orz-site refuses the keys as
+`unknown-key`):
+
+- `index.template`: `"classic"` | `"cards"` | `"sidebar"` | `"compact"`;
+  `null` (default) keeps §5's generated document byte for byte.
+- `index.blocks`: an ordered list of `{ "id", "on"?: bool, …options }`; ids
+  `header`, `semester`, `chapters`, `about`, `description`, `instructor`,
+  `licence`, `updated`, `announcement`. A listed block is drawn unless
+  `"on": false`; a known block not listed is not drawn. An id this orz-site
+  does not draw (lower-case letters, digits, `-`) is **kept and ignored,
+  never refused** (a newer host or a course type may add blocks); a known
+  block's unknown option is `unknown-key`; an id listed twice is
+  `bad-config`. Options: `heading` (plain text, ≤ 200; every block but
+  `header` and `updated`); `chapters.kinds` (1–10 folders) and
+  `chapters.labels` (folder → label, ≤ 120). Default when absent: header,
+  semester, chapters, description, about, instructor, licence, updated;
+  announcement off.
+- `index.data` (the host's facts; every text plain, runs of spaces
+  collapsed, by the kit's text rule — no control or format character but
+  ZWJ/ZWNJ, something visible — and bounded): `title` (≤ 200), `subtitle`,
+  `level`, `term` (≤ 120 each), `description` (paragraphs, ≤ 3000),
+  `about { href, opening? }` (opening: paragraphs ≤ 3000), `instructor
+  { name, title?, affiliation?, bio? }` (≤ 200; bio paragraphs ≤ 1500),
+  `semester [{ label, href, note? }]` (≤ 24), `announcement { text (≤ 500),
+  href? }`, `licence { id? (≤ 64), label, href? }`, `citation` (≤ 1000; its
+  https URLs become links), `adapt { href, label? }`, `updated`
+  (`YYYY-MM-DD`, a real date), `chapters [{ title, pages }]` (≤ 1000, ≤ 20
+  text paths each). Hrefs: relative (no scheme, not `//…`; resolved against
+  the site root, a text path mapped to its page by the naming) or `https:`
+  with a host; 1–2048 code units, no whitespace, backslash or control
+  character — never `javascript:`, `data:`, `file:` or `http:`.
+- `credit`: `{ "text" (≤ 120), "href" (https), "logo"?: "orz" | null }`.
+
+**Data orz-site derives.** Chapters: `index.data.chapters` when given (pages
+not built are dropped); else the built pages outside the root folder
+(not the 404 or the about page) in `nav.pages` order (else by path), grouped
+by file stem (`gases` for `study-guide/gases.md` and `slides/gases.slides.md`).
+A **page kind** is a page's folder; the kinds the site lists are the folders
+in first-appearance order. `chapters.kinds` defaults to the first two. A
+chapter's title is the host's, else the title of its page in the first kind
+the site lists; it **links the chapter's page of the first listed kind** it
+has; its pages of the other listed kinds follow as links; a chapter with
+none of the listed kinds is left out. Title: `data.title`, else
+`index.title`, else `nav.title`, else "Contents". Theme: `index.theme`,
+else the header `theme` of the page the first chapter's title opens, else
+the kit's default (light-neat-3).
+
+**Rules (owner).** Chapters and This semester are the centre: every template
+places them first after a short header, on the first phone screen. The
+description wins; else the About page's opening (`about.opening`, else that
+page's header `description`); the about block is drawn only when
+`about.href` names a page or file in the built site (or an https URL). The
+announcement is off by default. A data link that names nothing in the site
+is left out (the announcement and licence keep their text) with the warning
+`missing-link` (target `index.data.…`); the front page never refuses a
+build.
+
+**Output.** `index.html`: plain static HTML and CSS (no script; not an orz
+file — no island, no editor, no `siteNav`; the pages' bars link home to it),
+semantic landmarks, a skip link, a visible focus ring, WCAG AA text on every
+surface, no horizontal overflow at 390 / 768 / 1280 px, a print stylesheet
+(Compact prints a ~20-chapter course on one page). Colours: the theme's
+tokens mapped to the concept's (light-neat-3 and dark-elegant-1 exactly the
+concept's; other bundled themes mapped from their stylesheets, text lifted
+to AA). Fonts: the shipped faces (Bricolage Grotesque, Cinzel, Source Serif
+4; woff2, latin + latin-ext, SIL OFL 1.1) the theme uses are written to
+`orz-site-fonts/` with their licences; other themes' faces fall back to
+their stacks' local fonts; no outside request. These files are generated
+outputs: §3.4 collisions apply (key `"index": { "mode": "off" }`), the
+manifest lists them in `generated` (the front page without `source`). The
+front page needs no md carrier; `index.md` is not published with it.
+
+**Credit.** With `credit`, the front page's footer ends with one quiet line
+`<p class="credit"><a href>[mark]<span>text</span></a></p>`: the text is
+the link's accessible name, the orz mark (`logo: "orz"`) is decorative
+(`aria-hidden`). Without a template, the generated document of §5 ends with
+a thematic break and the credit as a plain link. **Not on the other pages:**
+the carriers draw the read view and FC-18 §8.2 `siteNav` takes only
+`title`, `home`, `previous`, `next` (an unknown key is refused by
+`assemble`); injecting markup into an assembled file is §4.2's rejected
+option B. A credit on every page needs a kit minor (an additive, optional
+site-footer field — e.g. `siteNav.credit { text, href }` — drawn by the
+carrier app below the read view, carried over like `siteNav`), carriers that
+adopt it, then orz-site passing it.
 
 ## 6. Output
 
@@ -621,7 +723,7 @@ paths (excluded, §2.2); it never pushes or publishes.
 
 ## 11. Versioning
 
-- **0.1.0** first (REBUILD Phase 4 step 9); **0.2.0** `readerCopy`; **0.3.0** `nav`; **1.0.0** once Alembic's
+- **0.1.0** first (REBUILD Phase 4 step 9); **0.2.0** `readerCopy`; **0.3.0** `nav`; **0.4.0** (planned) the front page and `credit`; **1.0.0** once Alembic's
   Phase 5 has built a real site with it. Pre-1.0: minor for a new capability
   or behaviour change, patch for fixes (RULES §4.1). One package, no
   `-browser` twin: the main entry is the browser ESM (no bundled
@@ -657,6 +759,7 @@ Each is a test that fails when the claim does not hold.
 | S.13 | **Route A:** in a throwaway GitHub repository, the workflow written by `init --github` deploys, the deployed files equal a local `orz-site build` of the same commit, and nothing is committed. |
 | S.14 | **Naming (with K1):** under `{ "md": "{stem}.html" }` the published page's rendered links (in Chrome) and the editor preview's links point at the same existing files; a default-naming build's outputs are byte-identical to the carriers' `assemble` without the option. |
 | S.15 | **verify (with K1):** verify.html reports "Reproduced byte for byte" for a page built with a non-family naming. |
+| S.18 | **Front page (0.4):** see notes/CLAIMS.md — config validation (unknown block ids kept), structure of every template (chapters and semester first; a title opens its first listed kind; about hidden while unpublished; description fallback), escaping, the credit, fonts with no outside request, byte-identical output without `index.template`, AA colours, and in Chrome no overflow at 390/768/1280 and Compact on one printed page. |
 
 ## 13. What the kit and carriers must add
 

@@ -5,6 +5,7 @@
  * is the one the builder runs (no schema library: Node and the browser parse
  * the same way with no dependency), and a test keeps the two in agreement.
  */
+import { validateCredit, validateFrontIndex } from './front-config.js';
 import { globProblem } from './glob.js';
 import { byCodeUnits, sitePathProblem } from './paths.js';
 import { KINDS, type Finding, type Kind, type Naming, type SiteConfig, type SiteNavConfig } from './types.js';
@@ -32,16 +33,17 @@ export function defaultConfig(): SiteConfig {
     links: { missing: 'error' },
     exclude: [],
     texts: true,
-    index: { mode: 'auto', title: null, theme: null, lang: 'en' },
+    index: { mode: 'auto', title: null, theme: null, lang: 'en', template: null, blocks: null, data: null },
     sitemap: true,
     notFound: null,
+    credit: null,
   };
 }
 
-const TOP_KEYS = ['$schema', 'format', 'carriers', 'delivery', 'inline', 'naming', 'readerCopy', 'nav', 'baseUrl', 'includes', 'links', 'exclude', 'texts', 'index', 'sitemap', 'notFound'] as const;
+const TOP_KEYS = ['$schema', 'format', 'carriers', 'delivery', 'inline', 'naming', 'readerCopy', 'nav', 'baseUrl', 'includes', 'links', 'exclude', 'texts', 'index', 'sitemap', 'notFound', 'credit'] as const;
 const INCLUDE_KEYS = ['allowedHosts', 'network', 'missing'] as const;
 const LINK_KEYS = ['missing'] as const;
-const INDEX_KEYS = ['mode', 'title', 'theme', 'lang'] as const;
+const INDEX_KEYS = ['mode', 'title', 'theme', 'lang', 'template', 'blocks', 'data'] as const;
 /** An exact npm version (no range). */
 export const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
@@ -280,7 +282,16 @@ export function validateConfig(raw: unknown, file = CONFIG_FILE): ConfigResult {
       if ('title' in v) { if (v.title !== null && (typeof v.title !== 'string' || v.title.trim() === '')) bad('index.title', 'must be a non-empty string or null'); else c.index.title = v.title as string | null; }
       if ('theme' in v) { if (v.theme !== null && (typeof v.theme !== 'string' || !/^[a-z0-9-]+$/.test(v.theme))) bad('index.theme', 'must be a theme id (lower-case letters, digits, -) or null'); else c.index.theme = v.theme as string | null; }
       if ('lang' in v) { if (typeof v.lang !== 'string' || !LANG.test(v.lang)) bad('index.lang', 'must be a BCP 47 language tag such as "en"'); else c.index.lang = v.lang; }
+      // (0.4) the front page: a template, its blocks and the host's facts (spec §5.1)
+      const front = validateFrontIndex(v, bad, unknown);
+      if (front.template !== undefined) c.index.template = front.template;
+      if (front.blocks !== undefined) c.index.blocks = front.blocks;
+      if (front.data !== undefined) c.index.data = front.data;
     }
+  }
+  if ('credit' in raw) {
+    const r = validateCredit(raw.credit, bad, unknown);
+    if (r) c.credit = r.credit;
   }
   if ('notFound' in raw) {
     const v = raw.notFound;

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "carriers": { "md": "1.4.0", "slides": "1.4.0", "paged": "1.4.0" },
+  "baseUrl": "https://owner.github.io/chem/",
+  "nav": { "title": "Chemistry", "pages": ["study-guide/gases.md", "slides/gases.slides.md", "practice/gases.md", "study-guide/solutions.md", "slides/solutions.slides.md", "practice/solutions.md", "study-guide/kinetics.md", "slides/kinetics.slides.md", "practice/kinetics.md", "study-guide/nuclear.md", "practice/nuclear.md"] },
+  "index": {
+    "template": "classic",
+    "blocks": [{ "id": "header" }, { "id": "semester" }, { "id": "chapters", "labels": { "practice": "Practice questions" } }, { "id": "description" }, { "id": "about" }, { "id": "instructor" }, { "id": "licence" }, { "id": "updated" }, { "id": "office-hours", "room": "B12" }],
+    "data": {
+      "title": "Chemistry", "subtitle": "CHEM 101", "level": "Introductory", "term": "Spring 2027",
+      "about": { "href": "README.md" },
+      "instructor": { "name": "A. Teacher", "affiliation": "A University" },
+      "semester": [{ "label": "Syllabus", "href": "semester/syllabus.md", "note": "Policies, grading" }],
+      "licence": { "id": "CC-BY-4.0", "label": "CC BY 4.0", "href": "https://creativecommons.org/licenses/by/4.0/" },
+      "citation": "Teacher, A. (2026). Chemistry. https://owner.github.io/chem/",
+      "updated": "2026-11-26"
+    }
+  },
+  "credit": { "text": "Made with Alembic", "href": "https://alembic.orz.how", "logo": "orz" }
+}

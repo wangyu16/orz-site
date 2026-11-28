@@ -5,7 +5,7 @@
  * Its links are `.md` links, so the page's own twin rule maps them.
  */
 import { byCodeUnits, dirOf, encodePath } from './paths.js';
-import type { Kind } from './types.js';
+import type { CreditConfig, Kind } from './types.js';
 
 /** One built document, as the index lists it. */
 export interface IndexEntry { path: string; kind: Kind; title: string; date?: string; description?: string }
@@ -24,7 +24,7 @@ export function escapeInline(s: string): string {
 const headerValue = (s: string): string => s.replace(/\r\n|\r|\n|\u2028|\u2029/g, ' ').replace(/\s+/g, ' ').replace(/\}\}/g, '} }').trim();
 
 /** The index text (deterministic: entries grouped by folder, sorted by site path). */
-export function indexText(entries: readonly IndexEntry[], o: { title: string | null; theme: string | null; lang: string }): string {
+export function indexText(entries: readonly IndexEntry[], o: { title: string | null; theme: string | null; lang: string }, credit: CreditConfig | null = null): string {
   const title = o.title ?? 'Contents';
   const lines: string[] = ['{{nyml', 'kind: document', `title: ${headerValue(title)}`, `lang: ${o.lang}`];
   if (o.theme) lines.push(`theme: ${o.theme}`);
@@ -41,5 +41,7 @@ export function indexText(entries: readonly IndexEntry[], o: { title: string | n
     }
     lines.push('');
   }
+  // (0.4) the credit line, the last line of the page (absent: the text is as before, byte for byte)
+  if (credit) lines.push('---', '', `[${escapeInline(credit.text)}](<${credit.href.replace(/[<>]/g, encodeURIComponent)}>)`, '');
   return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }

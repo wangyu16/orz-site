@@ -121,6 +121,10 @@ independent of the package version.
 | `exclude` | globs neither built nor published (still readable as file includes) | `[]` |
 | `texts` | also publish each text twin as is | `true` |
 | `index` | the generated contents page: `mode` (`auto`/`on`/`off`), `title`, `theme`, `lang` | `auto`, "Contents", default theme, `en` |
+| `index.template` | (0.4, unreleased) a **front page** instead of the generated contents page: `"classic"`, `"cards"`, `"sidebar"` or `"compact"` — plain static HTML and CSS (no script), in the colours and fonts of the site's theme (`index.theme`, else the theme of the page the first chapter's title opens), fonts self-hosted in `orz-site-fonts/` (woff2 + SIL OFL), no outside request. See [Front page](#front-page-04) | `null` (the generated page, byte for byte as before) |
+| `index.blocks` | (0.4) the front page's blocks, in order: `{ "id": …, "on"?: false, …options }` with ids `header`, `semester`, `chapters` (`kinds`, `labels`), `about`, `description`, `instructor`, `licence`, `updated`, `announcement` (each but header/updated takes `heading`). Another id is kept and ignored (a newer host may add blocks) | header, semester, chapters, description, about, instructor, licence, updated (announcement off) |
+| `index.data` | (0.4) what the host knows: `title`, `subtitle`, `level`, `term`, `description`, `about { href, opening? }`, `instructor { name, title?, affiliation?, bio? }`, `semester [{ label, href, note? }]`, `announcement { text, href? }`, `licence { id?, label, href? }`, `citation`, `adapt { href, label? }`, `updated` (YYYY-MM-DD), `chapters [{ title, pages }]` — plain text, bounded, escaped; hrefs relative (a text path becomes its page) or https | `null` |
+| `credit` | (0.4) `{ "text": "Made with …", "href": "https://…", "logo"?: "orz" }`: a quiet last line on the front page (and the generated contents page); the words are the link's name, the orz mark is decorative | `null` (no credit) |
 | `sitemap` | write `sitemap.xml` (needs `baseUrl`) | `true` |
 | `notFound` | a root text whose page is written as `404.html` | `null` |
 
@@ -205,6 +209,35 @@ code in a browser: the app reads the site's files, imports each pinned
 from a branch"; `.nojekyll` is always written). Claim S.2: the course
 fixture built this way in Chrome, with the `-browser` ES modules of the
 pinned versions, equals the Node build byte for byte.
+
+## Front page (0.4)
+
+With `index.template`, `index.html` is a front page built from blocks
+(owner decisions 2026-11-28). **Chapters and This semester come first** in
+every template, right after a short header — on the first phone screen.
+
+- **Chapters** — from `index.data.chapters` when the host gives them, else
+  orz-site groups the pages that share a file stem across folders
+  (`study-guide/gases.md`, `slides/gases.slides.md`), in `nav.pages` order
+  (else by path). A *page kind* is the folder a page sits in; the chapters
+  block lists `kinds` (default: the first two the site lists), and a
+  chapter's **title opens its first listed kind**; the others follow as
+  links. `labels` names the kinds (default: the folder, humanized).
+- **About / description** — the description wins; else the About page's
+  opening (`about.opening`, else that page's header `description`). The
+  about block shows only while its page is in the built site.
+- **Announcement** — off by default; list `{ "id": "announcement" }`.
+- A data link to a page not in the site is left out with a `missing-link`
+  warning; the front page never stops a build.
+- Templates: **Classic** (one centred column, prints as a two-column
+  handout), **Cards** (a semester strip and chapter cards), **Sidebar**
+  (chapters in a sticky side column; a jump bar on phones), **Compact** (a
+  dense table; a ~20-chapter course prints on one page).
+
+The front page is plain HTML: it is not an orz file (no editor, no nav bar
+of its own); the pages' nav bars link home to it. The credit line appears on
+the front page only: the carriers' read view has no site footer
+(FC-18 §8.2 `siteNav` takes only `title`, `home`, `previous`, `next`).
 
 ## Limits of 0.2
 

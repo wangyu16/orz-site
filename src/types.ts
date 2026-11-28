@@ -34,6 +34,49 @@ export interface SiteNavRecord {
   next?: { href: string; label: string };
 }
 
+/** (0.4) The front page templates (spec §5.1). */
+export type FrontTemplate = 'classic' | 'cards' | 'sidebar' | 'compact';
+export const FRONT_TEMPLATES: readonly FrontTemplate[] = ['classic', 'cards', 'sidebar', 'compact'];
+/** (0.4) The block ids this orz-site draws; any other id is kept and ignored (a newer host may add blocks). */
+export const FRONT_BLOCK_IDS = ['header', 'semester', 'chapters', 'about', 'description', 'instructor', 'licence', 'updated', 'announcement'] as const;
+export type FrontBlockId = (typeof FRONT_BLOCK_IDS)[number];
+
+/** (0.4) One entry of `index.blocks`. `options` are the entry's other keys (validated for a known id, kept as given for an unknown one). */
+export interface FrontBlock {
+  id: string;
+  on: boolean;
+  /** A known block's options: `heading` (every block but header and updated); `chapters`: also `kinds`, `labels`. */
+  options: { heading?: string; kinds?: string[]; labels?: Record<string, string>; [k: string]: unknown };
+}
+
+/** (0.4) A link of the front page's data: plain-text label, a relative or https href. */
+export interface FrontLink { label: string; href: string; note?: string }
+
+/**
+ * (0.4) `index.data`: what the HOST knows about the site that orz-site cannot
+ * (spec §5.1). All plain text (escaped when drawn), bounded; hrefs relative
+ * (a text path is mapped to its page) or https.
+ */
+export interface FrontData {
+  title?: string;
+  subtitle?: string;
+  level?: string;
+  term?: string;
+  description?: string[];
+  about?: { href: string; opening?: string[] };
+  instructor?: { name: string; title?: string; affiliation?: string; bio?: string[] };
+  semester?: FrontLink[];
+  announcement?: { text: string; href?: string };
+  licence?: { id?: string; label: string; href?: string };
+  citation?: string;
+  adapt?: { href: string; label?: string };
+  updated?: string;
+  chapters?: Array<{ title: string; pages: string[] }>;
+}
+
+/** (0.4) The credit line (`credit`): the front page's last, quiet line. */
+export interface CreditConfig { text: string; href: string; logo: 'orz' | null }
+
 export interface SiteConfig {
   format: 1;
   carriers: Partial<Record<Kind, string>>;
@@ -59,7 +102,14 @@ export interface SiteConfig {
   links: { missing: 'error' | 'warn' };
   exclude: string[];
   texts: boolean;
-  index: { mode: 'auto' | 'on' | 'off'; title: string | null; theme: string | null; lang: string };
+  /**
+   * The generated index (§5). (0.4) `template`: null (default) = the generated
+   * orz document, unchanged; otherwise a plain HTML front page drawn from
+   * `blocks` (null = the default list) and `data` (the host's facts).
+   */
+  index: { mode: 'auto' | 'on' | 'off'; title: string | null; theme: string | null; lang: string; template: FrontTemplate | null; blocks: FrontBlock[] | null; data: FrontData | null };
+  /** (0.4) The credit line: null (default) = none (orz-site stays neutral). */
+  credit: CreditConfig | null;
   sitemap: boolean;
   notFound: string | null;
 }

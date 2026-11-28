@@ -6,6 +6,30 @@ All notable changes to **orz-site** are recorded here. Versions follow
 
 ## [Unreleased]
 
+Planned 0.4.0 (owner decisions 2026-11-28, which relax "no layouts of its
+own" a second time, after the nav bar). Config format 1, additive keys (an
+older orz-site refuses them as `unknown-key`).
+
+- **Front page from blocks and templates.** `index.template` (`"classic"`,
+  `"cards"`, `"sidebar"`, `"compact"`) writes `index.html` as plain static
+  HTML and CSS — no script, no outside request — instead of the generated
+  orz contents page: chapters and This semester first after a short header;
+  a chapter's title opens its first listed page kind. `index.blocks` (an
+  ordered list; an unknown block id is kept and ignored, never refused) and
+  `index.data` (the host's facts: title, subtitle, level, term, description,
+  about, instructor, semester, announcement, licence, citation, adapt,
+  updated, chapters — plain text, bounded, escaped; hrefs relative or https).
+  Colours and fonts from the site's orz-markdown theme; the fonts
+  (Bricolage Grotesque, Cinzel, Source Serif 4; woff2 + SIL OFL) are written
+  into `orz-site-fonts/`. A data link to a page not in the site is left out
+  with a `missing-link` warning. Without `index.template` the build is byte
+  for byte as 0.3.0's.
+- **`credit`** (`{ text, href, logo?: "orz" }`): the front page's last,
+  quiet line (the orz mark decorative, the words the link's name); with no
+  template, a plain link at the end of the generated contents page. Absent:
+  no credit. Not drawn on the other pages: the carriers' read view has no
+  site footer (a kit option would be needed, FC-18 §8.2).
+
 ## [0.3.0] — 2026-11-22
 
 Peers `orz-markdown ^2.10.0` and the carriers `^1.4.0` (was `^2.9.0` / `^1.3.0`).

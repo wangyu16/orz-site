@@ -11,6 +11,9 @@
 import { extract as kitExtract, decodeText, includeTargets as kitIncludeTargets, kindFromFilename, linkTargets as kitLinkTargets, sameTwinNaming, twinFileName, twinNaming, withoutHeader, type TwinNaming } from 'orz-markdown/carrier';
 import { CONFIG_FILE, baseUrlProblem, defaultConfig, validateConfig } from './config.js';
 import { matchesAny } from './glob.js';
+import { frontModel } from './front-model.js';
+import { frontPageHtml, type FrontModel } from './front-page.js';
+import { FONT_DIR, fontFiles } from './front-theme.js';
 import { indexText, type IndexEntry } from './index-page.js';
 import { defaultFetch, isSoftInclude, recordHash, resolveIncludes, type IncludeContext } from './includes.js';
 import { baseOf, byCodeUnits, decodePath, dirOf, encodePath, relativeFrom, resolveIn, sitePathProblem } from './paths.js';
@@ -134,7 +137,9 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
   const carriers = env.carriers ?? {};
   const kindsUsed = new Set<Kind>(docCandidates.map((p) => kindFromFilename(p) as Kind));
   const indexWanted = cfg.index.mode !== 'off';
-  if (indexWanted) kindsUsed.add('md');
+  // (0.4) a front page from a template is plain HTML: it needs no md carrier
+  const template = cfg.index.template;
+  if (indexWanted && !template) kindsUsed.add('md');
   const carrierOk = new Map<Kind, CarrierModule>();
   for (const kind of KINDS) {
     if (!kindsUsed.has(kind)) continue;
@@ -236,13 +241,24 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
   if (sitemapOn) want(GENERATED.sitemap, 'the sitemap');
   want(GENERATED.manifest, 'the site manifest');
   want(GENERATED.nojekyll, 'the .nojekyll marker');
-  const publishIndexText = makeIndex && cfg.texts && !outputs.has(GENERATED.indexText);
+  const publishIndexText = makeIndex && !template && cfg.texts && !outputs.has(GENERATED.indexText);
   if (publishIndexText) want(GENERATED.indexText, 'the generated index\'s text');
+  // (0.4) the front page: its model now (it reads the pages and the outputs), its font files in the plan
+  let front: FrontModel | null = null;
+  if (makeIndex && template) {
+    const f = frontModel({
+      config: cfg, baseUrl, file: CONFIG_FILE, notBuilt, outputs: new Set(outputs.keys()),
+      docs: docs.map((d) => ({ path: d.path, output: d.output, title: d.info.title, ...(d.info.header?.fields['theme'] ? { theme: d.info.header.fields['theme'] } : {}), ...(d.info.meta.description ? { description: d.info.meta.description } : {}) })),
+    });
+    front = f.model;
+    for (const w of f.warnings) add(w, 'warning');
+    for (const name of fontFiles(front.palette)) want(`${FONT_DIR}/${name}`, 'the front page\'s fonts');
+  }
   const keyFor = (party: string): string => {
     if (party.startsWith('the page of ')) return `rename the text, or set "notFound"/"naming" differently`;
     if (party.startsWith('the published text')) return '"texts": false';
     if (party.startsWith('the asset')) return 'rename or exclude the asset ("exclude")';
-    if (party === 'the generated index') return '"index": { "mode": "off" }';
+    if (party === 'the generated index' || party === 'the front page\'s fonts') return '"index": { "mode": "off" }';
     if (party === 'the sitemap') return '"sitemap": false';
     return 'rename the file';
   };
@@ -357,7 +373,7 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
           ...(next ? { next: { href: href(d.output, page(next) as string), label: label(next) } } : {}),
         });
       }
-      if (makeIndex) navOf.set(GENERATED.index, { title: nav.title, home: href(GENERATED.index, home) });
+      if (makeIndex && !template) navOf.set(GENERATED.index, { title: nav.title, home: href(GENERATED.index, home) });
     }
   }
 
@@ -444,14 +460,25 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
   for (const a of assets) { out.set(a, files.get(a) as Uint8Array); manifestAssets.push({ path: a, sha256: await sha256Hex(files.get(a) as Uint8Array) }); }
 
   const generated: Manifest['generated'] = [];
-  if (makeIndex) {
+  if (makeIndex && front) {
+    // (0.4) the front page: plain HTML and CSS from the template, its fonts self-hosted (no outside request)
+    const html = utf8(frontPageHtml(front));
+    out.set(GENERATED.index, html);
+    generated.push({ path: GENERATED.index, sha256: await sha256Hex(html) });
+    const { FONT_FILES } = await import('./front-fonts.js');
+    for (const name of fontFiles(front.palette)) {
+      const bytes = base64Bytes(FONT_FILES[name] as string);
+      out.set(`${FONT_DIR}/${name}`, bytes);
+      generated.push({ path: `${FONT_DIR}/${name}`, sha256: await sha256Hex(bytes) });
+    }
+  } else if (makeIndex) {
     const md = carrierOk.get('md') as CarrierModule;
     const entries: IndexEntry[] = docs.filter((d) => d.output !== GENERATED.notFound).map((d) => ({
       path: d.path, kind: d.kind, title: d.info.title,
       ...(d.info.meta.date ? { date: d.info.meta.date } : {}),
       ...(d.info.meta.description ? { description: d.info.meta.description } : {}),
     }));
-    const text = indexText(entries, cfg.index);
+    const text = indexText(entries, cfg.index, cfg.credit);
     const delivery = matchesAny(GENERATED.indexText, cfg.inline) ? 'inline' : cfg.delivery;
     let html: Uint8Array;
     let s: string;
@@ -481,7 +508,7 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
   generated.sort((a, b) => byCodeUnits(a.path, b.path));
 
   const usedCarriers: Manifest['carriers'] = {};
-  for (const k of KINDS) if (docs.some((d) => d.kind === k) || (k === 'md' && makeIndex)) usedCarriers[k] = { version: (carrierOk.get(k) as CarrierModule).version };
+  for (const k of KINDS) if (docs.some((d) => d.kind === k) || (k === 'md' && makeIndex && !template)) usedCarriers[k] = { version: (carrierOk.get(k) as CarrierModule).version };
   const manifest: Manifest = {
     format: 1,
     generator: `orz-site ${VERSION}`,
@@ -505,6 +532,14 @@ export async function buildSite(files: SiteFiles, config: unknown, env: BuildEnv
     const report: Report = { ok: false, errors: sortFindings(dedupe(errs)), warnings: sortFindings(dedupe(warns)), documents: 0, assets: 0, outputs: 0 };
     return { ok: false, files: new Map(), manifest: emptyManifest(c, b), report };
   }
+}
+
+/** Base64 → bytes (browser-safe: `atob`, in every browser and Node ≥ 16). */
+function base64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /** `checkSite` = `buildSite` without outputs (spec §7.1): the report. */

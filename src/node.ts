@@ -270,7 +270,7 @@ export function initialConfig(pins: Partial<Record<Kind, string>>): Record<strin
     links: d.links,
     exclude: d.exclude,
     texts: d.texts,
-    index: d.index,
+    index: { mode: d.index.mode, title: d.index.title, theme: d.index.theme, lang: d.index.lang },
     sitemap: d.sitemap,
     notFound: d.notFound,
   };
