@@ -30,7 +30,7 @@ course/                          _site/
 - **Deterministic**: the same texts, config and versions give the same
   bytes — no timestamps, sorted output.
 
-Status: **0.3.0** (adds `nav`, the course navigation bar; 0.2.0 added `readerCopy`). Layer: above the carriers
+Status: **0.4.0** (front pages from blocks and four templates, and a credit line; 0.3.0 added `nav`, 0.2.0 `readerCopy`). Layer: above the carriers
 (`orz-mdhtml`, `orz-slides`, `orz-paged`) and the kit (`orz-markdown`); no
 carrier or kit module knows orz-site (family RULES §1). Design:
 [spec/site.md](spec/site.md) (family contract FC-20).

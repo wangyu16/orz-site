@@ -493,7 +493,7 @@ build never deletes a folder it did not make.
 ```json
 {
   "format": 1,
-  "generator": "orz-site 0.3.0",
+  "generator": "orz-site 0.4.0",
   "config": { "sha256": "…" },
   "baseUrl": "https://owner.github.io/course/",
   "carriers": { "md": { "version": "1.4.0" }, "slides": { "version": "1.4.0" } },
@@ -606,7 +606,7 @@ orz-site init  [dir] [--github] [--json]
 the running orz-site; Pages source must be "GitHub Actions"):
 
 ```yaml
-# Written by orz-site 0.3.0 (orz-site init --github). The versions below
+# Written by orz-site 0.4.0 (orz-site init --github). The versions below
 # must match orz-site.json; `orz-site check` reports a difference.
 name: Publish site
 on:
@@ -638,7 +638,7 @@ jobs:
         run: >
           npm install --prefix "$RUNNER_TEMP/orz" --no-save --no-package-lock
           --ignore-scripts --no-audit --no-fund
-          orz-site@0.3.0 orz-mdhtml@1.4.0 orz-slides@1.4.0 orz-paged@1.4.0
+          orz-site@0.4.0 orz-mdhtml@1.4.0 orz-slides@1.4.0 orz-paged@1.4.0
       - name: Build
         run: >
           "$RUNNER_TEMP/orz/node_modules/.bin/orz-site" build .
@@ -723,7 +723,7 @@ paths (excluded, §2.2); it never pushes or publishes.
 
 ## 11. Versioning
 
-- **0.1.0** first (REBUILD Phase 4 step 9); **0.2.0** `readerCopy`; **0.3.0** `nav`; **0.4.0** (planned) the front page and `credit`; **1.0.0** once Alembic's
+- **0.1.0** first (REBUILD Phase 4 step 9); **0.2.0** `readerCopy`; **0.3.0** `nav`; **0.4.0** the front page and `credit`; **1.0.0** once Alembic's
   Phase 5 has built a real site with it. Pre-1.0: minor for a new capability
   or behaviour change, patch for fixes (RULES §4.1). One package, no
   `-browser` twin: the main entry is the browser ESM (no bundled

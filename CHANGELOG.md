@@ -6,7 +6,9 @@ All notable changes to **orz-site** are recorded here. Versions follow
 
 ## [Unreleased]
 
-Planned 0.4.0 (owner decisions 2026-11-28, which relax "no layouts of its
+## [0.4.0] — 2026-11-28
+
+Owner decisions 2026-11-28, which relax "no layouts of its
 own" a second time, after the nav bar). Config format 1, additive keys (an
 older orz-site refuses them as `unknown-key`).
 
