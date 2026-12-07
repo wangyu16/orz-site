@@ -37,8 +37,8 @@ export interface SiteNavRecord {
 /** (0.4) The front page templates (spec §5.1). */
 export type FrontTemplate = 'classic' | 'cards' | 'sidebar' | 'compact';
 export const FRONT_TEMPLATES: readonly FrontTemplate[] = ['classic', 'cards', 'sidebar', 'compact'];
-/** (0.4) The block ids this orz-site draws; any other id is kept and ignored (a newer host may add blocks). */
-export const FRONT_BLOCK_IDS = ['header', 'semester', 'chapters', 'about', 'description', 'instructor', 'licence', 'updated', 'announcement'] as const;
+/** (0.4) The block ids this orz-site draws; any other id is kept and ignored (a newer host may add blocks). (0.5) `pages`. */
+export const FRONT_BLOCK_IDS = ['header', 'semester', 'chapters', 'about', 'description', 'instructor', 'licence', 'updated', 'announcement', 'pages'] as const;
 export type FrontBlockId = (typeof FRONT_BLOCK_IDS)[number];
 
 /** (0.4) One entry of `index.blocks`. `options` are the entry's other keys (validated for a known id, kept as given for an unknown one). */
@@ -72,7 +72,12 @@ export interface FrontData {
   adapt?: { href: string; label?: string };
   updated?: string;
   chapters?: Array<{ title: string; pages: string[] }>;
+  /** (0.5) The site's own pages beside the chapters (e.g. a course's own pages), in order: a "Course pages" group. */
+  pages?: FrontPageLink[];
 }
+
+/** (0.5) One of `index.data.pages`: a plain-text title and a relative (a text path becomes its page) or https href. */
+export interface FrontPageLink { title: string; href: string }
 
 /** (0.4) The credit line (`credit`): the front page's last, quiet line. */
 export interface CreditConfig { text: string; href: string; logo: 'orz' | null }

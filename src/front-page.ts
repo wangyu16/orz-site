@@ -30,6 +30,8 @@ export interface FrontModel {
   semester: FrontHref[];
   announcement?: { text: string; href?: string };
   chapters: FrontChapter[];
+  /** (0.5) The site's own pages ("Course pages"), resolved; absent when none is drawn. */
+  pages?: Array<{ title: string; href: string }>;
   /** The listed page kinds, in order (the first: what a chapter's title opens). */
   kinds: Array<{ name: string; label: string }>;
   about?: { paragraphs: string[]; href?: string };
@@ -204,14 +206,20 @@ const licenceBadge = (c: Ctx): string => {
 const adaptLink = (c: Ctx): string => (c.m.adapt ? `<a class="tap" href="${esc(c.m.adapt.href)}">${esc(c.m.adapt.label)}</a>` : '');
 const updatedText = (c: Ctx): string => (c.m.updated && c.on('updated') ? `Updated <time datetime="${c.m.updated}">${esc(dateText(c.m.updated, c.m.lang))}</time>` : '');
 const credit = (c: Ctx): string => (c.m.credit ? creditHtml(c.m.credit) : '');
-/** The rest of the drawn blocks in order: the about section (description wins) and the instructor. */
+/** The rest of the drawn blocks in order: the about section (description wins), the instructor and (0.5) the course pages. */
 const restIds = (c: Ctx): string[] => {
   const out: string[] = [];
   for (const id of c.m.order) {
     if ((id === 'about' || id === 'description') && !out.includes('about')) { if (c.m.about) out.push('about'); } else if (id === 'instructor' && c.m.instructor) out.push('instructor');
+    else if (id === 'pages' && c.m.pages?.length) out.push('pages');
   }
   return out;
 };
+/** (0.5) The course pages' heading and list (each title escaped; the href already resolved). */
+const pagesHeading = (c: Ctx): string => c.h('pages', 'Course pages');
+const pagesList = (c: Ctx, cls = ''): string => `<ul class="cpages">${(c.m.pages ?? []).map((p) => `<li><a${cls ? ` class="${cls}"` : ''} href="${esc(p.href)}">${esc(p.title)}</a></li>`).join('')}</ul>`;
+/** (0.5) A template's CSS for the course pages, only when they are drawn (a page without them keeps 0.4's bytes). */
+const withPages = (c: Ctx, css: string, extra: string): string => (c.m.pages?.length && c.m.order.includes('pages') ? css + extra : css);
 /** Whether semester comes before chapters in the block order. */
 const semFirst = (c: Ctx): boolean => { const s = c.m.order.indexOf('semester'); const ch = c.m.order.indexOf('chapters'); return s >= 0 && (ch < 0 || s < ch); };
 const hasSem = (c: Ctx): boolean => c.on('semester') && (c.m.semester.length > 0 || !!c.m.term || (c.on('announcement') && !!c.m.announcement));
@@ -301,6 +309,7 @@ function classic(c: Ctx): string {
 </section>` : '';
   const rest = restIds(c).map((id) => id === 'about'
     ? `<section class="about" aria-labelledby="about-h">\n  <h2 id="about-h">${esc(aboutHeading(c))}</h2>\n  ${paras(m.about?.paragraphs ?? [])}\n  ${aboutMore(c)}\n</section>`
+    : id === 'pages' ? `<section class="pages" aria-labelledby="pages-h">\n  <h2 id="pages-h">${esc(pagesHeading(c))}</h2>\n  ${pagesList(c)}\n</section>`
     : `<section aria-labelledby="ins-h">\n  <h2 id="ins-h">${esc(c.h('instructor', 'Instructor'))}</h2>\n  <div class="person"><p><span class="name">${esc(m.instructor?.name ?? '')}</span></p>${roleLine(m.instructor!) ? `<p class="role">${roleLine(m.instructor!)}</p>` : ''}${paras(m.instructor?.bio ?? [], 'bio')}</div>\n</section>`).join('\n');
   const lic = c.on('licence') && (m.licence || m.citation || m.adapt);
   const footer = [
@@ -402,6 +411,7 @@ function cards(c: Ctx): string {
   </section>` : '';
   const rest = restIds(c).map((id) => id === 'about'
     ? `<section aria-labelledby="about-h">\n      <h2 id="about-h">${esc(aboutHeading(c))}</h2>\n      ${paras(m.about?.paragraphs ?? [], 'desc')}\n      ${aboutMore(c)}\n    </section>`
+    : id === 'pages' ? `<section class="pages" aria-labelledby="pages-h">\n      <h2 id="pages-h">${esc(pagesHeading(c))}</h2>\n      ${pagesList(c, 'chip')}\n    </section>`
     : `<section aria-labelledby="ins-h">\n      <h2 id="ins-h">${esc(c.h('instructor', 'Instructor'))}</h2>\n      <p><b>${esc(m.instructor?.name ?? '')}</b></p>${roleLine(m.instructor!) ? `<p class="role">${roleLine(m.instructor!)}</p>` : ''}${paras(m.instructor?.bio ?? [])}\n    </section>`).join('\n    ');
   const lic = c.on('licence') && (m.licence || m.citation);
   const left = lic ? `<div class="lic">${licenceBadge(c)}${m.citation ? `<span class="cite">${linkify(m.citation)}</span>` : ''}</div>` : '';
@@ -513,9 +523,10 @@ function sidebar(c: Ctx): string {
   ${m.kinds[0] ? `<p class="hint">Each title opens its ${esc(inSentence(m.kinds[0].label))}.</p>` : ''}
   <ol>${m.chapters.map((ch) => `<li class="ch"><span class="n" aria-hidden="true">${ch.n}</span><div><p class="t">${vh(`Chapter ${ch.n}: `)}${titleLink(c, ch)}</p>${ch.links.length ? `<ul>${kindLinks(ch)}</ul>` : ''}</div></li>`).join('\n')}</ol>
 </nav>` : '';
-  const jumps = [sem ? `<li><a href="#sem">${esc(semOn ? c.h('semester', 'This semester') : c.h('announcement', 'Latest announcement'))}</a></li>` : '', showSide ? `<li><a href="#chapters">${esc(c.h('chapters', 'Chapters'))}</a></li>` : '', restList[0] ? `<li><a href="#${restList[0]}">${esc(restList[0] === 'about' ? 'About' : c.h('instructor', 'Instructor'))}</a></li>` : ''].filter(Boolean);
+  const jumps = [sem ? `<li><a href="#sem">${esc(semOn ? c.h('semester', 'This semester') : c.h('announcement', 'Latest announcement'))}</a></li>` : '', showSide ? `<li><a href="#chapters">${esc(c.h('chapters', 'Chapters'))}</a></li>` : '', restList[0] ? `<li><a href="#${restList[0]}">${esc(restList[0] === 'about' ? 'About' : restList[0] === 'pages' ? pagesHeading(c) : c.h('instructor', 'Instructor'))}</a></li>` : ''].filter(Boolean);
   const rest = restList.map((id) => id === 'about'
     ? `<section id="about" aria-labelledby="about-h"><h2 id="about-h">${esc(aboutHeading(c))}</h2>${paras(m.about?.paragraphs ?? [])}${aboutMore(c)}</section>`
+    : id === 'pages' ? `<section id="pages" class="pages" aria-labelledby="pages-h"><h2 id="pages-h">${esc(pagesHeading(c))}</h2>${pagesList(c)}</section>`
     : `<section id="instructor" aria-labelledby="ins-h"><h2 id="ins-h">${esc(c.h('instructor', 'Instructor'))}</h2><p><b>${esc(m.instructor?.name ?? '')}</b></p>${roleLine(m.instructor!) ? `<p class="role">${roleLine(m.instructor!)}</p>` : ''}${paras(m.instructor?.bio ?? [])}</section>`).join('\n  ');
   const lic = c.on('licence') && (m.licence || m.adapt || m.citation);
   const footer = [
@@ -616,6 +627,7 @@ ${rows}
 </table>` : '';
   const rest = restIds(c).map((id) => id === 'about'
     ? `<section aria-labelledby="about-h"><h2 id="about-h">${esc(aboutHeading(c))}</h2>${(m.about?.paragraphs ?? []).map((p, i, a) => `<p>${esc(p)}${i === a.length - 1 && m.about?.href ? ` <a class="no-print tap" href="${esc(m.about.href)}">Full page${vh(`: ${aboutHeading(c)}`)}</a>` : ''}</p>`).join('')}</section>`
+    : id === 'pages' ? `<section class="pages" aria-labelledby="pages-h"><h2 id="pages-h">${esc(pagesHeading(c))}</h2>${pagesList(c)}</section>`
     : `<section aria-labelledby="ins-h"><h2 id="ins-h">${esc(c.h('instructor', 'Instructor'))}</h2><p><b>${esc(m.instructor?.name ?? '')}</b>${m.instructor?.title ? `<br>${esc(m.instructor.title)}` : ''}${m.instructor?.affiliation ? `<br>${esc(m.instructor.affiliation)}` : ''}</p>${paras(m.instructor?.bio ?? [])}</section>`);
   const lic = c.on('licence') && (m.licence || m.citation || m.adapt);
   const tail = [
@@ -641,14 +653,36 @@ ${rest.length ? `<footer class="foot">\n  ${rest.join('\n  ')}\n</footer>` : ''}
 </div>`;
 }
 
+// ── (0.5) the course pages' CSS, per template (appended only when they are drawn) ──
+/** Classic: a row of links under its heading, like This semester's. */
+const CLASSIC_PAGES_CSS = `
+.pages ul{display:flex;flex-wrap:wrap;gap:.1rem 1.6rem;margin-top:.6rem}
+.pages a{display:inline-block;padding:.35rem 0;font-weight:600}
+@media print{.pages a{padding:0}}`;
+/** Cards: the chapters' chips, in the lower band beside About and the instructor. */
+const CARDS_PAGES_CSS = `
+.pages ul{display:flex;flex-wrap:wrap;gap:.4rem}
+@media print{.pages .chip{min-height:0;padding:0 4pt}}`;
+/** Sidebar: a list in the main column, after About. */
+const SIDEBAR_PAGES_CSS = `
+.pages ul{display:flex;flex-wrap:wrap;gap:0 1.4rem}
+.pages a{display:inline-block;padding:.3rem 0;font-weight:600}
+@media print{.pages a{padding:0}}`;
+/** Compact: a short list in the footer's grid (a fourth column on a wide screen), as dense as the rest. */
+const COMPACT_PAGES_CSS = `
+@media (min-width:44.01rem){.foot{grid-template-columns:1.5fr 1fr 1fr 1fr}}
+.pages a{display:inline-block;padding:.15rem 0}
+@media (max-width:44rem){.pages a{padding:.35rem 0}}
+@media print{.pages a{padding:0}}`;
+
 /** The front page's HTML (deterministic: the same model gives the same bytes). */
 export function frontPageHtml(m: FrontModel): string {
   const set = new Set(m.order);
   const ctx: Ctx = { m, on: (id) => set.has(id), h: (id, d) => m.headings[id] ?? d, icons: new Set<string>() };
   switch (m.template) {
-    case 'classic': { const body = classic(ctx); return page(m, CLASSIC_CSS, body, ctx); }
-    case 'cards': { const body = cards(ctx); return page(m, CARDS_CSS, body, ctx); }
-    case 'sidebar': { const body = sidebar(ctx); return page(m, SIDEBAR_CSS, body, ctx); }
-    case 'compact': { const body = compact(ctx); return page(m, compactCss(m.kinds.length - 1), body, ctx); }
+    case 'classic': { const body = classic(ctx); return page(m, withPages(ctx, CLASSIC_CSS, CLASSIC_PAGES_CSS), body, ctx); }
+    case 'cards': { const body = cards(ctx); return page(m, withPages(ctx, CARDS_CSS, CARDS_PAGES_CSS), body, ctx); }
+    case 'sidebar': { const body = sidebar(ctx); return page(m, withPages(ctx, SIDEBAR_CSS, SIDEBAR_PAGES_CSS), body, ctx); }
+    case 'compact': { const body = compact(ctx); return page(m, withPages(ctx, compactCss(m.kinds.length - 1), COMPACT_PAGES_CSS), body, ctx); }
   }
 }

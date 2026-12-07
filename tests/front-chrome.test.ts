@@ -6,7 +6,8 @@
  * Chapters on the first screen, the self-hosted fonts loaded and no request
  * outside the site, a visible skip link and focus ring; Compact prints a
  * 20-chapter course on one page. Screenshots: .scratch/screenshots/front/.
- * Claim S.18 (Chrome). Skips when Chrome is missing.
+ * (0.5) With course pages (`index.data.pages`) drawn in every template.
+ * Claims S.18, S.19 (Chrome). Skips when Chrome is missing.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,7 +40,11 @@ describe.skipIf(!CHROME)('[S.18] the front page in Chrome', () => {
       it(`${template}${theme ? ' (dark)' : ''}: no overflow, targets ≥ 24 px, semester and chapters on the first screen, own fonts, no outside request, skip link and focus ring`, async () => {
         const { files, config } = readFolder(join(ROOT, 'fixtures', 'front'));
         const c = config as { index: Record<string, unknown> };
-        const server = await serve(files, { ...c, index: { ...c.index, template, ...(theme ? { theme } : {}), blocks: [...(c.index.blocks as unknown[]), { id: 'announcement' }], data: { ...(c.index.data as object), announcement: { text: 'Exam 1 is in week 6.', href: 'semester/syllabus.md' } } } });
+        // (0.5) with course pages, one with a long title (its layout is checked with the rest)
+        files.set('pages/lab-safety.md', new TextEncoder().encode(text('Lab safety', 'Goggles.')));
+        files.set('pages/office-hours.md', new TextEncoder().encode(text('Office hours', 'Tuesdays.')));
+        const pages = [{ title: 'Laboratory safety rules, protective equipment and what to do in an emergency', href: 'pages/lab-safety.md' }, { title: 'Office hours', href: 'pages/office-hours.md' }];
+        const server = await serve(files, { ...c, index: { ...c.index, template, ...(theme ? { theme } : {}), blocks: [...(c.index.blocks as unknown[]), { id: 'announcement' }], data: { ...(c.index.data as object), pages, announcement: { text: 'Exam 1 is in week 6.', href: 'semester/syllabus.md' } } } });
         try {
           for (const size of SIZES) {
             const page = await browser.newPage({ viewport: size });
@@ -63,12 +68,13 @@ describe.skipIf(!CHROME)('[S.18] the front page in Chrome', () => {
               const top = (s: string) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; };
               return {
                 overflow: de.scrollWidth - de.clientWidth, wide, small,
-                sem: top('#sem-h'), chapters: top('#chapters'),
+                sem: top('#sem-h'), chapters: top('#chapters'), pages: document.querySelectorAll('.cpages a').length,
                 fonts: Array.from(document.fonts as unknown as Iterable<FontFace>).filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')),
               };
             });
             const name = `${template}${theme ? '-dark' : ''}-${size.width}`;
             await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+            expect(r.pages, name).toBe(2);
             expect(r.overflow, name).toBe(0);
             expect(r.wide, name).toEqual([]);
             expect(r.small, name).toEqual([]);

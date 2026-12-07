@@ -30,7 +30,7 @@ course/                          _site/
 - **Deterministic**: the same texts, config and versions give the same
   bytes — no timestamps, sorted output.
 
-Status: **0.4.0** (front pages from blocks and four templates, and a credit line; 0.3.0 added `nav`, 0.2.0 `readerCopy`). Layer: above the carriers
+Status: **0.5.0** (course pages on the front page; 0.4.0 front pages from blocks and four templates, and a credit line; 0.3.0 added `nav`, 0.2.0 `readerCopy`). Layer: above the carriers
 (`orz-mdhtml`, `orz-slides`, `orz-paged`) and the kit (`orz-markdown`); no
 carrier or kit module knows orz-site (family RULES §1). Design:
 [spec/site.md](spec/site.md) (family contract FC-20).
@@ -122,8 +122,8 @@ independent of the package version.
 | `texts` | also publish each text twin as is | `true` |
 | `index` | the generated contents page: `mode` (`auto`/`on`/`off`), `title`, `theme`, `lang` | `auto`, "Contents", default theme, `en` |
 | `index.template` | (0.4, unreleased) a **front page** instead of the generated contents page: `"classic"`, `"cards"`, `"sidebar"` or `"compact"` — plain static HTML and CSS (no script), in the colours and fonts of the site's theme (`index.theme`, else the theme of the page the first chapter's title opens), fonts self-hosted in `orz-site-fonts/` (woff2 + SIL OFL), no outside request. See [Front page](#front-page-04) | `null` (the generated page, byte for byte as before) |
-| `index.blocks` | (0.4) the front page's blocks, in order: `{ "id": …, "on"?: false, …options }` with ids `header`, `semester`, `chapters` (`kinds`, `labels`), `about`, `description`, `instructor`, `licence`, `updated`, `announcement` (each but header/updated takes `heading`). Another id is kept and ignored (a newer host may add blocks) | header, semester, chapters, description, about, instructor, licence, updated (announcement off) |
-| `index.data` | (0.4) what the host knows: `title`, `subtitle`, `level`, `term`, `description`, `about { href, opening? }`, `instructor { name, title?, affiliation?, bio? }`, `semester [{ label, href, note? }]`, `announcement { text, href? }`, `licence { id?, label, href? }`, `citation`, `adapt { href, label? }`, `updated` (YYYY-MM-DD), `chapters [{ title, pages }]` — plain text, bounded, escaped; hrefs relative (a text path becomes its page) or https | `null` |
+| `index.blocks` | (0.4) the front page's blocks, in order: `{ "id": …, "on"?: false, …options }` with ids `header`, `semester`, `chapters` (`kinds`, `labels`), `about`, `description`, `instructor`, `licence`, `updated`, `announcement`, (0.5) `pages` (each but header/updated takes `heading`). Another id is kept and ignored (a newer host may add blocks) | header, semester, chapters, description, about, instructor, licence, updated (announcement off) |
+| `index.data` | (0.4) what the host knows: `title`, `subtitle`, `level`, `term`, `description`, `about { href, opening? }`, `instructor { name, title?, affiliation?, bio? }`, `semester [{ label, href, note? }]`, `announcement { text, href? }`, `licence { id?, label, href? }`, `citation`, `adapt { href, label? }`, `updated` (YYYY-MM-DD), `chapters [{ title, pages }]`, (0.5) `pages [{ title, href }]` (the site's own pages, a "Course pages" group) — plain text, bounded, escaped; hrefs relative (a text path becomes its page) or https | `null` |
 | `credit` | (0.4) `{ "text": "Made with …", "href": "https://…", "logo"?: "orz" }`: a quiet last line on the front page (and the generated contents page); the words are the link's name, the orz mark is decorative | `null` (no credit) |
 | `sitemap` | write `sitemap.xml` (needs `baseUrl`) | `true` |
 | `notFound` | a root text whose page is written as `404.html` | `null` |
@@ -227,6 +227,11 @@ every template, right after a short header — on the first phone screen.
   opening (`about.opening`, else that page's header `description`). The
   about block shows only while its page is in the built site.
 - **Announcement** — off by default; list `{ "id": "announcement" }`.
+- **Course pages** (0.5) — `index.data.pages` (`[{ "title", "href" }]`,
+  in order) is a small "Course pages" group after About in every template
+  (Cards: chips; Compact: a footer column). Nothing when empty. A `pages`
+  block sets its place or `heading`, or hides it with `"on": false`. These
+  pages are never a chapter's page kind.
 - A data link to a page not in the site is left out with a `missing-link`
   warning; the front page never stops a build.
 - Templates: **Classic** (one centred column, prints as a two-column

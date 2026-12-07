@@ -72,7 +72,11 @@ export function frontModel(input: FrontInput): { model: FrontModel; warnings: Fi
 
   // ── chapters
   const listable = docs.filter((d) => dirOf(d.path) !== '' && d.output !== 'index.html' && d.output !== '404.html');
+  /** A data href's text path in the site (no query or fragment), or null. */
+  const localOf = (href: string): string | null => (/^https:/i.test(href) ? null : resolveIn('', decodePath(href.replace(/[?#].*$/, '')).replace(/^\//, '')));
   const aboutPath = data.about ? resolveIn('', decodePath(data.about.href.replace(/[?#].*$/, '')).replace(/^\//, '')) : null;
+  // (0.5) the host's own pages are its "Course pages", never a chapter's page kind
+  const ownPages = new Set((data.pages ?? []).map((p) => localOf(p.href)).filter((p): p is string => !!p));
   type Group = { title: string | null; pages: FrontDoc[] };
   let groups: Group[];
   if (data.chapters) {
@@ -82,7 +86,7 @@ export function frontModel(input: FrontInput): { model: FrontModel; warnings: Fi
     const byStem = new Map<string, Group>();
     groups = [];
     for (const d of order) {
-      if (dirOf(d.path) === '' || d.path === aboutPath || d.output === '404.html') continue;
+      if (dirOf(d.path) === '' || d.path === aboutPath || d.output === '404.html' || ownPages.has(d.path)) continue;
       const stem = baseOf(d.path).replace(STEM, '');
       let g = byStem.get(stem);
       if (!g) { g = { title: null, pages: [] }; byStem.set(stem, g); groups.push(g); }
@@ -119,6 +123,21 @@ export function frontModel(input: FrontInput): { model: FrontModel; warnings: Fi
     const h = data.announcement.href !== undefined ? resolve(data.announcement.href) : undefined;
     if (h === null && on('announcement')) warn('index.data.announcement.href', `the announcement is shown without its link: ${why(data.announcement.href as string)}`);
     announcement = { text: data.announcement.text, ...(h ? { href: h } : {}) };
+  }
+
+  // ── (0.5) the host's own pages: drawn unless a `pages` block says "on": false; unlisted, after the about section
+  const pagesBlock = (ix.blocks ?? defaultBlocks()).find((b) => b.id === 'pages');
+  const pagesOn = !!data.pages?.length && (pagesBlock ? pagesBlock.on : true);
+  const pages = !pagesOn ? [] : (data.pages ?? []).flatMap((p, i) => {
+    const h = resolve(p.href);
+    if (h === null) { warn(`index.data.pages[${i}].href`, `the front page's "${p.title}" link is left out: ${why(p.href)}`); return []; }
+    return [{ title: p.title, href: h }];
+  });
+  const order = blocks.map((b) => b.id);
+  if (pages.length && !order.includes('pages')) {
+    const after = (ids: string[]): number => Math.max(...ids.map((id) => order.indexOf(id)));
+    const at = [['about', 'description'], ['chapters', 'semester']].map(after).find((i) => i >= 0);
+    order.splice(at === undefined ? order.length : at + 1, 0, 'pages');
   }
 
   // ── about / description: the description wins; the about block only when its page is in the site
@@ -161,11 +180,12 @@ export function frontModel(input: FrontInput): { model: FrontModel; warnings: Fi
     ...(data.level ? { level: data.level } : {}),
     ...(data.term ? { term: data.term } : {}),
     ...(input.baseUrl ? { printUrl: input.baseUrl } : {}),
-    order: blocks.map((b) => b.id),
+    order,
     headings,
     semester,
     ...(announcement ? { announcement } : {}),
     chapters,
+    ...(pages.length ? { pages } : {}),
     kinds: listed.map((k) => ({ name: k, label: label(k) })),
     ...(about ? { about } : {}),
     ...(data.instructor ? { instructor: data.instructor } : {}),

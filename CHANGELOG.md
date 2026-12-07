@@ -6,6 +6,24 @@ All notable changes to **orz-site** are recorded here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-06
+
+Owner decision 2026-12-06: the front page lists the teacher's own course
+pages. Config format 1, additive (an older orz-site refuses the key as
+`unknown-key`).
+
+- **`index.data.pages`** (`[{ "title", "href" }]`, ≤ 200, in order; title
+  plain text ≤ 200; href relative — a text path becomes its page — or
+  https): a small "Course pages" group in every template, after the about
+  section and before the instructor (Classic and Sidebar: a section of
+  links, with a jump-bar entry on Sidebar phones; Cards: chips beside
+  About; Compact: a fourth footer column). A page not in the site is left
+  out with a `missing-link` warning; an empty list draws nothing. The new
+  block id `pages` sets its place and `heading`, or hides it (`"on":
+  false`); not listed, it is still drawn. Pages listed there are never a
+  derived chapter's page kind. Without `pages` (or with `[]`) every
+  template's front page is byte for byte 0.4.0's (recorded digests).
+
 ## [0.4.0] — 2026-11-28
 
 Owner decisions 2026-11-28, which relax "no layouts of its

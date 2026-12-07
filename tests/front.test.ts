@@ -348,3 +348,99 @@ describe('[S.18] the shipped fonts', () => {
     for (const id of FRONT_THEME_IDS) for (const f of fontFiles(frontPalette(id))) expect(FONT_FILES[f], `${id}: ${f}`).toBeTypeOf('string');
   });
 });
+
+// ── (0.5) index.data.pages: the site's own pages ("Course pages") ──────────────
+const SITE_P = { ...SITE, 'pages/lab-safety.md': text('Lab safety', 'Goggles.'), 'pages/office-hours.md': text('Office hours', 'Tuesdays.') };
+const PAGES = [{ title: 'Lab <safety> & "goggles"', href: 'pages/lab-safety.md' }, { title: 'Office hours', href: 'pages/office-hours.md#when' }, { title: 'Department', href: 'https://chem.example.edu/' }];
+const buildP = async (index: Record<string, unknown>, more: Record<string, unknown> = {}, files: Record<string, string> = SITE_P): Promise<BuildResult> => buildSite(mapOf(files), cfg({ nav: NAV, index, ...more }), await env());
+
+describe('[S.19] course pages (index.data.pages, 0.5)', () => {
+  it('config: [{ title, href }] (≤ 200; title plain text ≤ 200; href relative or https); an unknown key is unknown-key; anything else is bad-config; a pages block takes a heading', () => {
+    const r = validateConfig(withIndex({ data: { pages: [{ title: ' Lab \n safety ', href: 'pages/lab-safety.md' }, { title: 'Dept', href: 'https://x.org/' }] }, blocks: [{ id: 'pages', heading: 'Handouts' }] }));
+    expect(r.findings).toEqual([]);
+    expect(r.config?.index.data?.pages).toEqual([{ title: 'Lab safety', href: 'pages/lab-safety.md' }, { title: 'Dept', href: 'https://x.org/' }]);
+    expect(r.config?.index.blocks).toEqual([{ id: 'pages', on: true, options: { heading: 'Handouts' } }]);
+    expect(validateConfig(withIndex({ data: { pages: [] } })).config?.index.data).toEqual({ pages: [] });
+    expect(validateConfig(withIndex({ data: { pages: Array.from({ length: 200 }, (_, i) => ({ title: `P${i}`, href: `p${i}.md` })) } })).findings).toEqual([]);
+    expect(codes(withIndex({ data: { pages: [{ title: 'x', href: 'x.md', order: 1 }] } }))).toEqual(['unknown-key']);
+    expect(codes(withIndex({ blocks: [{ id: 'pages', kinds: ['x'] }] }))).toEqual(['unknown-key']);
+    for (const bad of [{ title: 'x' }, { href: 'x.md' }, { title: '', href: 'x.md' }, { title: 'a‮b', href: 'x.md' }, { title: 'x'.repeat(201), href: 'x.md' }, { title: 'x', href: 'javascript:alert(1)' }, { title: 'x', href: 'http://x.org/' }, { title: 'x', href: '//x.org/' }, 'x.md']) {
+      expect(codes(withIndex({ data: { pages: [bad] } })), JSON.stringify(bad)).toContain('bad-config');
+    }
+    for (const bad of ['x', {}, Array.from({ length: 201 }, () => ({ title: 'a', href: 'a.md' }))]) expect(codes(withIndex({ data: { pages: bad } }))).toContain('bad-config');
+  });
+
+  for (const template of FRONT_TEMPLATES) {
+    it(`${template}: a "Course pages" group after About and before the instructor, in the host's order; titles escaped; a text path is its page, a fragment kept, https as is; chapters and semester still first`, async () => {
+      const r = await buildP({ template, data: { ...DATA, pages: PAGES } });
+      expect(r.report.errors).toEqual([]);
+      expect(r.report.warnings).toEqual([]);
+      const h = html(r);
+      expect(h).toContain('id="pages-h">Course pages</h2>');
+      const links = [...h.matchAll(/<ul class="cpages">(.*?)<\/ul>/g)].map((m) => m[1]);
+      expect(links).toHaveLength(1);
+      const hrefs = [...(links[0] as string).matchAll(/href="([^"]+)">([^<]*)</g)].map((m) => [m[1], m[2]]);
+      expect(hrefs).toEqual([['pages/lab-safety.md.html', 'Lab &lt;safety&gt; &amp; &quot;goggles&quot;'], ['pages/office-hours.md.html#when', 'Office hours'], ['https://chem.example.edu/', 'Department']]);
+      expect(h).not.toContain('<safety>');
+      expect(at(h, 'id="about-h"')).toBeLessThan(at(h, 'id="pages-h"'));
+      expect(at(h, 'id="pages-h"')).toBeLessThan(at(h, 'id="ins-h"'));
+      expect(Math.max(at(h, 'id="sem-h"'), at(h, 'id="chapters"'))).toBeLessThan(at(h, 'id="pages-h"'));
+      expect(at(h, 'id="pages-h"')).toBeLessThan(at(h, 'class="credit"'));
+      expect(h).toContain('.pages '); // its CSS comes only with it
+      if (template === 'cards') expect(links[0]).toContain('class="chip"');
+    });
+  }
+
+  it('the pages block: "on": false hides them; listed, its place in the order and its heading; with no about drawn they follow the centre', async () => {
+    const off = html(await buildP({ template: 'classic', data: { ...DATA, pages: PAGES }, blocks: [{ id: 'header' }, { id: 'chapters' }, { id: 'about' }, { id: 'pages', on: false }] }));
+    expect(off).not.toContain('pages-h');
+    expect(off).not.toContain('Office hours');
+    expect(off).not.toContain('.pages ');
+    const placed = html(await buildP({ template: 'classic', data: { ...DATA, pages: PAGES }, blocks: [{ id: 'header' }, { id: 'chapters' }, { id: 'pages', heading: 'Handouts' }, { id: 'about' }, { id: 'instructor' }] }));
+    expect(placed).toContain('id="pages-h">Handouts</h2>');
+    expect(at(placed, 'id="pages-h"')).toBeLessThan(at(placed, 'id="about-h"'));
+    const noAbout = html(await buildP({ template: 'compact', data: { ...DATA, pages: PAGES }, blocks: [{ id: 'header' }, { id: 'chapters' }, { id: 'instructor' }] }));
+    expect(at(noAbout, 'id="pages-h"')).toBeLessThan(at(noAbout, 'id="ins-h"'));
+    const side = html(await buildP({ template: 'sidebar', data: { ...DATA, pages: PAGES }, blocks: [{ id: 'header' }, { id: 'semester' }, { id: 'chapters' }, { id: 'licence' }] }));
+    expect(side).toContain('<li><a href="#pages">Course pages</a></li>'); // the phone jump bar names it
+  });
+
+  it('a page not in the site is left out with a missing-link warning; none left: no group at all', async () => {
+    const r = await buildP({ template: 'cards', data: { ...DATA, pages: [{ title: 'Gone', href: 'pages/gone.md' }, { title: 'Lab safety', href: 'pages/lab-safety.md' }] } });
+    expect(r.report.errors).toEqual([]);
+    expect(r.report.warnings.map((w) => [w.code, w.target])).toEqual([['missing-link', 'index.data.pages[0].href']]);
+    expect(html(r)).not.toContain('Gone');
+    const none = await buildP({ template: 'cards', data: { ...DATA, pages: [{ title: 'Gone', href: 'pages/gone.md' }] } });
+    expect(html(none)).not.toContain('pages-h');
+    expect(html(none)).toBe(html(await buildP({ template: 'cards', data: DATA })));
+  });
+
+  it('the host\'s pages are never a chapter\'s page kind (derived chapters, no nav)', async () => {
+    const files = { 'study-guide/gases.md': SITE['study-guide/gases.md'], 'pages/gases.md': text('Gases handout', 'x.'), 'pages/lab-safety.md': text('Lab safety', 'x.') };
+    const r = await buildSite(mapOf(files), cfg({ index: { template: 'classic', data: { pages: [{ title: 'Gases handout', href: 'pages/gases.md' }, { title: 'Lab safety', href: 'pages/lab-safety.md' }] } } }), await env());
+    const h = html(r);
+    expect([...h.matchAll(/<a class="tl" href="([^"]+)"/g)].map((m) => m[1])).toEqual(['study-guide/gases.md.html']);
+    expect(h).not.toMatch(/<a href="pages\/gases\.md\.html"><span>/);
+    expect(h).toContain('<li><a href="pages/gases.md.html">Gases handout</a></li>');
+  });
+
+  it('old data (no pages, or an empty list) gives byte for byte the front page orz-site 0.4.0 gives, in every template', async () => {
+    // recorded with orz-site 0.4.0 (034e0eb) on this site (with a pages/ folder), carriers 1.4.0
+    const D040: Record<string, string> = {
+      'classic.a': '1524b2d9c5430fd93d5c59e5de58d0603aa20fe724386825789bfac61d55a32d', 'classic.b': '798dc7fb8bd44239db4a6b858c0f956d0155dc91d271630230d1f09c09b6dd41', 'classic.c': 'bc5fd5c90b953284839e956ee0b52386a55e2807650298693396fda1df5b5971',
+      'cards.a': '968721974bf343c07d72638611d6af72ad2b2fb73f9e9a50cb0fda11b1af6e21', 'cards.b': '233ed75e516dc16c4b35be63fd5bbb3ae1ad88c286e8faee286e0832b9d45ce8', 'cards.c': '8567d969289670f46af467dc1a7aab8d573fcc1e179597d2f10389d824f1ed1c',
+      'sidebar.a': 'e3c78e595321bec68f6593db3209d9e69bcc846fe615b1cf3ce8a62f026a77ab', 'sidebar.b': '29f88233965665c7257b2caa609210dd9bad2415b369e2acb7220b56467dea2c', 'sidebar.c': 'f600642159be73d05cb79e5995ff7556cbb275cb8f4552aeecd4d35fe9c304a6',
+      'compact.a': 'f71b2967d5ac8fd1c16900d307981d6c13fa803278c9db871656892096b54ed5', 'compact.b': '68c61fa3284feae976a69c6146bc6899a88c57f32fca82a506c891bb0186898f', 'compact.c': '30d3f357b34db1f6441c8e6595d00bc3b9600697ae3997726cafb0b4e7b5a4c1',
+    };
+    expect(PINS).toEqual({ md: '1.4.0', slides: '1.4.0', paged: '1.4.0' });
+    const files = { ...SITE, 'pages/lab-safety.md': text('Lab safety', 'Goggles.') };
+    const BLOCKS = [{ id: 'header' }, { id: 'chapters', kinds: ['study-guide', 'slides', 'practice'] }, { id: 'semester' }, { id: 'announcement' }, { id: 'about' }, { id: 'instructor' }, { id: 'licence' }, { id: 'updated' }, { id: 'weather' }];
+    const digest = (r: BuildResult): string => createHash('sha256').update(dec(r.files.get('index.html'))).digest('hex');
+    for (const t of FRONT_TEMPLATES) {
+      for (const [name, index, more] of [['a', { template: t, data: DATA }, {}], ['b', { template: t, data: DATA, blocks: BLOCKS }, { credit: CREDIT }], ['c', { template: t }, {}]] as const) {
+        expect(digest(await build(index, more, files)), `${t}.${name}`).toBe(D040[`${t}.${name}`]);
+        if (name !== 'c') expect(digest(await build({ ...index, data: { ...DATA, pages: [] } }, more, files)), `${t}.${name} pages: []`).toBe(D040[`${t}.${name}`]);
+      }
+    }
+  });
+});

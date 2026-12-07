@@ -11,7 +11,9 @@ as `naming-unsupported` when a pinned carrier predates 1.1 (§3.5); 0.2 adds
 drawn by the carriers is allowed despite §1's "no layouts of its own"); 0.4
 (prepared on branch `front-page`, unreleased; owner decision 2026-11-28)
 adds the front page (`index.template`, `index.blocks`, `index.data`, §5.1)
-and `credit` — the second relaxation of "no layouts of its own"; claims in
+and `credit` — the second relaxation of "no layouts of its own"; 0.5
+(owner decision 2026-12-06) adds `index.data.pages`, the site's own pages
+as a "Course pages" group (§5.1); claims in
 [notes/CLAIMS.md](../notes/CLAIMS.md).
 Decisions it rests on: FD-05, FD-07, FD-08 (family `docs/DECISIONS.md`);
 contracts it uses: FC-07, FC-08, FC-18, FC-19 (family `docs/CONTRACTS.md`).
@@ -388,8 +390,11 @@ names no consumer: the host passes what it knows as plain data.
   `null` (default) keeps §5's generated document byte for byte.
 - `index.blocks`: an ordered list of `{ "id", "on"?: bool, …options }`; ids
   `header`, `semester`, `chapters`, `about`, `description`, `instructor`,
-  `licence`, `updated`, `announcement`. A listed block is drawn unless
-  `"on": false`; a known block not listed is not drawn. An id this orz-site
+  `licence`, `updated`, `announcement`, (0.5) `pages`. A listed block is
+  drawn unless `"on": false`; a known block not listed is not drawn — but
+  `pages`, which is drawn whenever `index.data.pages` has a page, right
+  after the about section (else after chapters / semester), unless listed
+  with `"on": false`. An id this orz-site
   does not draw (lower-case letters, digits, `-`) is **kept and ignored,
   never refused** (a newer host or a course type may add blocks); a known
   block's unknown option is `unknown-key`; an id listed twice is
@@ -408,7 +413,7 @@ names no consumer: the host passes what it knows as plain data.
   href? }`, `licence { id? (≤ 64), label, href? }`, `citation` (≤ 1000; its
   https URLs become links), `adapt { href, label? }`, `updated`
   (`YYYY-MM-DD`, a real date), `chapters [{ title, pages }]` (≤ 1000, ≤ 20
-  text paths each). Hrefs: relative (no scheme, not `//…`; resolved against
+  text paths each), (0.5) `pages [{ title (≤ 200), href }]` (≤ 200). Hrefs: relative (no scheme, not `//…`; resolved against
   the site root, a text path mapped to its page by the naming) or `https:`
   with a host; 1–2048 code units, no whitespace, backslash or control
   character — never `javascript:`, `data:`, `file:` or `http:`.
@@ -433,7 +438,14 @@ places them first after a short header, on the first phone screen. The
 description wins; else the About page's opening (`about.opening`, else that
 page's header `description`); the about block is drawn only when
 `about.href` names a page or file in the built site (or an https URL). The
-announcement is off by default. A data link that names nothing in the site
+announcement is off by default. (0.5) **Course pages:** `index.data.pages`,
+in the host's order, is one small group headed "Course pages" (the `pages`
+block's `heading`) in each template's lower part — Classic and Sidebar a
+section of links, Cards the chapters' chips beside About, Compact a column
+of its footer; nothing when the list is empty or none of its pages is in the
+site; its CSS is written only with it, so a front page without pages is
+byte for byte 0.4's. A page the host lists there is never a chapter's page
+kind (derived chapters skip it). A data link that names nothing in the site
 is left out (the announcement and licence keep their text) with the warning
 `missing-link` (target `index.data.…`); the front page never refuses a
 build.

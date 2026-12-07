@@ -6,7 +6,7 @@
  * newer host may add blocks, and an older orz-site must still build.
  */
 import { sitePathProblem } from './paths.js';
-import { FRONT_BLOCK_IDS, FRONT_TEMPLATES, type CreditConfig, type FrontBlock, type FrontData, type FrontLink, type FrontTemplate } from './types.js';
+import { FRONT_BLOCK_IDS, FRONT_TEMPLATES, type CreditConfig, type FrontBlock, type FrontData, type FrontLink, type FrontPageLink, type FrontTemplate } from './types.js';
 
 type Bad = (key: string, message: string) => void;
 type Unknown = (obj: Record<string, unknown>, known: readonly string[], prefix: string) => void;
@@ -25,6 +25,7 @@ export const FRONT_LIMITS = Object.freeze({
   semester: 24,
   chapters: 1000,
   chapterPages: 20,
+  pages: 200, // (0.5) index.data.pages
   blocks: 50,
   kinds: 10,
 });
@@ -106,6 +107,7 @@ const OPTIONS: Record<string, readonly string[]> = {
   instructor: ['heading'],
   licence: ['heading'],
   announcement: ['heading'],
+  pages: ['heading'],
   chapters: ['heading', 'kinds', 'labels'],
 };
 
@@ -184,7 +186,7 @@ function validateBlocks(raw: unknown, bad: Bad, unknown: Unknown): FrontBlock[] 
   return valid ? out : null;
 }
 
-const DATA_KEYS = ['title', 'subtitle', 'level', 'term', 'description', 'about', 'instructor', 'semester', 'announcement', 'licence', 'citation', 'adapt', 'updated', 'chapters'] as const;
+const DATA_KEYS = ['title', 'subtitle', 'level', 'term', 'description', 'about', 'instructor', 'semester', 'announcement', 'licence', 'citation', 'adapt', 'updated', 'chapters', 'pages'] as const;
 
 function validateData(raw: unknown, bad: Bad, unknown: Unknown): FrontData | null {
   if (!isObject(raw)) { bad('index.data', 'must be null or an object of the site\'s facts (title, subtitle, description, instructor, semester, …)'); return null; }
@@ -291,6 +293,22 @@ function validateData(raw: unknown, bad: Bad, unknown: Unknown): FrontData | nul
         if (title) list.push({ title, pages });
       });
       d.chapters = list;
+    }
+  }
+  if ('pages' in raw) {
+    const s = raw.pages;
+    if (!Array.isArray(s) || s.length > FRONT_LIMITS.pages) fail('index.data.pages', `must be a list of at most ${FRONT_LIMITS.pages} pages [{ "title": "Lab safety", "href": "pages/lab-safety.md" }]`);
+    else {
+      const links: FrontPageLink[] = [];
+      s.forEach((e, i) => {
+        const key = `index.data.pages[${i}]`;
+        const a = obj(key, e, ['title', 'href'], ['title', 'href']);
+        if (!a) return;
+        const title = text(`${key}.title`, a.title, FRONT_LIMITS.line);
+        const h = href(`${key}.href`, a.href);
+        if (title && h) links.push({ title, href: h });
+      });
+      d.pages = links;
     }
   }
   return valid ? d : null;
